@@ -62,7 +62,8 @@ public partial class TimeField : UserControl
     private void Open_Click(object sender, RoutedEventArgs e)
     {
         CommitText();
-        var time = IsValid && SelectedTime is { } selected ? selected : TimeOnly.FromDateTime(DateTime.Now);
+        var time = IsValid && SelectedTime is { } selected ? selected
+            : TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZone).DateTime);
         Hours.SelectedIndex = time.Hour; Minutes.SelectedIndex = time.Minute; Seconds.SelectedIndex = time.Second;
         SecondsToggle.IsChecked = Text.Count(c => c == ':') > 1;
         SecondsPanel.Visibility = SecondsToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;

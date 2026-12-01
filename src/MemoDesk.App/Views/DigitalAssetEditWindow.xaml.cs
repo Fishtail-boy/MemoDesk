@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using MemoDesk.App.ViewModels;
 using MemoDesk.Core.Domain;
 using Microsoft.Data.Sqlite;
@@ -9,12 +10,14 @@ public partial class DigitalAssetEditWindow : Window
 {
     private readonly DigitalAsset? _original;
     private readonly Func<DigitalAsset, bool> _save;
+    internal Guid? SavedAssetId { get; private set; }
 
-    public DigitalAssetEditWindow(DigitalAsset? original, Func<DigitalAsset, bool> save)
+    public DigitalAssetEditWindow(DigitalAsset? original, Func<DigitalAsset, bool> save, TimeZoneInfo? timeZone = null)
     {
         _original = original;
         _save = save;
         InitializeComponent();
+        ExpirationDateField.TimeZone = ExpirationTimeField.TimeZone = timeZone ?? TimeZoneInfo.Local;
         Title = original is null ? "添加数字资产" : "编辑数字资产";
 
         if (original is not null)
@@ -46,6 +49,8 @@ public partial class DigitalAssetEditWindow : Window
         if (!ExpirationDateField.IsValid || !ExpirationTimeField.IsValid)
         {
             ErrorText.Text = ExpirationDateField.ValidationError ?? ExpirationTimeField.ValidationError;
+            UIElement invalidField = !ExpirationDateField.IsValid ? ExpirationDateField : ExpirationTimeField;
+            invalidField.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
             return;
         }
 
@@ -54,6 +59,7 @@ public partial class DigitalAssetEditWindow : Window
         if (date is null && time is not null)
         {
             ErrorText.Text = "填写到期时刻时，请同时填写到期日期。";
+            ExpirationDateField.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
             return;
         }
 
@@ -71,9 +77,12 @@ public partial class DigitalAssetEditWindow : Window
         try
         {
             if (_save(asset))
+            {
+                SavedAssetId = asset.Id;
                 DialogResult = true;
+            }
             else
-                ErrorText.Text = "这项资产已被删除。";
+                ErrorText.Text = "资产已被修改或删除。请复制需要保留的内容，关闭窗口后查看最新记录。";
         }
         catch (SqliteException)
         {

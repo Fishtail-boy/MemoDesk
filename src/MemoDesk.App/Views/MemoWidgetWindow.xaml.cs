@@ -256,7 +256,7 @@ public partial class MemoWidgetWindow : Window
     {
         _expanded = expanded;
         _swipeStart = null;
-        if (expanded) ShowPage(_page);
+        if (expanded && PreferencesPanel.Visibility != Visibility.Visible) ShowPage(_page);
         CompactBar.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
         ExpandedPanel.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
         PlaceIsland();
@@ -343,7 +343,10 @@ public partial class MemoWidgetWindow : Window
         _hover.Stop();
         SetExpanded(true, animate: true);
         WindowEffects.Focus(this);
-        ((Button)PageTabs.Children[_page]).Focus();
+        if (PreferencesPanel.IsVisible)
+            PreferencesPanel.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        else
+            ((Button)PageTabs.Children[_page]).Focus();
     }
 
     private void Collapse_Click(object sender, RoutedEventArgs e)
@@ -385,7 +388,10 @@ public partial class MemoWidgetWindow : Window
     public void ShowPreferences()
     {
         ShowWidget();
-        SetExpanded(true, animate: false);
+        _leave.Stop();
+        if (!IsActive) WindowEffects.Focus(this);
+        if (!_expanded) SetExpanded(true, animate: false);
+        if (PreferencesPanel.IsVisible) return;
         _preferences.Load();
         PreferencesPanel.Content = new IslandPreferencesView { DataContext = _preferences };
         foreach (FrameworkElement panel in new FrameworkElement[] { MemosPanel, AssetsPanel, VaultPanel, AgendaPanel, MessagesPanel, QuotaPanel })
@@ -399,6 +405,7 @@ public partial class MemoWidgetWindow : Window
         ShowWidget();
         _leave.Stop();
         _page = VaultPage;
+        PreferencesPanel.Visibility = Visibility.Collapsed;
         SetExpanded(true, animate: false);
     }
 

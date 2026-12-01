@@ -12,6 +12,9 @@ public sealed partial class DigitalAssetsViewModel(
 {
     private static readonly AssetStatusFilter AllStatuses = new("全部状态", null);
     private IReadOnlyList<DigitalAsset> _assets = [];
+    private Guid? _lastSavedId;
+
+    internal TimeZoneInfo TimeZone => settings.TimeZone;
 
     public IReadOnlyList<AssetStatusFilter> StatusFilters { get; } =
     [
@@ -23,26 +26,45 @@ public sealed partial class DigitalAssetsViewModel(
     ];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFilters))]
     private string searchText = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFilters))]
     private AssetStatusFilter? selectedFilter = AllStatuses;
 
     [ObservableProperty]
     private IReadOnlyList<DigitalAssetRow> rows = [];
 
     [ObservableProperty]
-    private string emptyHint = "还没有数字资产。";
+    private string? listHint;
 
     [ObservableProperty]
     private string? errorText;
 
-    partial void OnSearchTextChanged(string value) => UpdateRows();
+    public bool HasFilters => !string.IsNullOrWhiteSpace(SearchText) || SelectedFilter?.Status is not null;
 
-    partial void OnSelectedFilterChanged(AssetStatusFilter? value) => UpdateRows();
+    partial void OnSearchTextChanged(string value) => FiltersChanged();
 
-    public void Refresh()
+    partial void OnSelectedFilterChanged(AssetStatusFilter? value) => FiltersChanged();
+
+    private void FiltersChanged()
     {
+        _lastSavedId = null;
+        UpdateRows();
+    }
+
+    internal void ClearFilters()
+    {
+        SearchText = string.Empty;
+        SelectedFilter = AllStatuses;
+    }
+
+    public void Refresh() => Refresh(null);
+
+    internal void Refresh(Guid? savedAssetId)
+    {
+        _lastSavedId = savedAssetId;
         try
         {
             _assets = store.List();
@@ -51,15 +73,20 @@ public sealed partial class DigitalAssetsViewModel(
         }
         catch (SqliteException)
         {
+            ListHint = null;
             ErrorText = "读取数字资产失败。请稍后重试。";
         }
     }
 
     public bool Save(DigitalAsset asset, bool isNew)
     {
-        if (!isNew)
-            return store.Update(asset);
+        return isNew ? Save(asset, original: null) : store.Update(asset);
+    }
 
+    internal bool Save(DigitalAsset asset, DigitalAsset? original)
+    {
+        if (original is not null)
+            return store.Update(asset, original);
         store.Add(asset);
         return true;
     }
@@ -68,10 +95,10 @@ public sealed partial class DigitalAssetsViewModel(
     {
         try
         {
-            var deleted = store.Delete(asset.Id);
+            var deleted = store.Delete(asset);
             Refresh();
             if (!deleted && ErrorText is null)
-                ErrorText = "这项资产已被删除。";
+                ErrorText = "资产已被修改或删除，请核对刷新后的列表。";
         }
         catch (SqliteException)
         {
@@ -99,7 +126,17 @@ public sealed partial class DigitalAssetsViewModel(
 
         if (!Rows.SequenceEqual(visible))
             Rows = visible;
-        EmptyHint = _assets.Count == 0 ? "还没有数字资产。" : "没有符合条件的资产。";
+        var hiddenSave = _lastSavedId is { } id && HasFilters && !visible.Any(row => row.Asset.Id == id)
+            ? _assets.FirstOrDefault(asset => asset.Id == id)
+            : null;
+        if (hiddenSave is not null)
+            ListHint = $"已保存，当前筛选已隐藏「{hiddenSave.Name}」。";
+        else
+        {
+            _lastSavedId = null;
+            ListHint = visible.Count != 0 || ErrorText is not null ? null
+                : _assets.Count == 0 ? "还没有数字资产。" : "没有符合条件的资产。";
+        }
     }
 
     private static bool Matches(DigitalAsset asset, string query) =>

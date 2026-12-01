@@ -5,7 +5,7 @@
         WindowStartupLocation="Manual" ShowInTaskbar="False" ShowActivated="False"
         AllowsTransparency="True" Background="Transparent" Foreground="{DynamicResource InkBrush}"
         FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13" UseLayoutRounding="True"
-        MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave" PreviewKeyDown="Island_KeyDown">
+        MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave" KeyDown="Island_KeyDown">
     <Window.Resources>
         <Style x:Key="IslandTab" TargetType="Button" BasedOn="{StaticResource GhostButton}">
             <Setter Property="Padding" Value="11,6" />

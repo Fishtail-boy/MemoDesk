@@ -89,20 +89,20 @@ internal sealed class IslandWorkbenchHost : IDisposable
             ApplyTheme(_window, dark);
             _dark = dark;
         }
+        var viewport = (ScrollViewer)_window.Content;
+        var content = (ContentControl)viewport.Content;
         if (_page != page)
         {
             if (_page == "vault") _vault.Lock();
-            var scroll = (ScrollViewer)_window.Content;
-            var content = (ContentControl)scroll.Content;
-            content.MinWidth = page == "vault" ? 680 : 480;
+            content.MinWidth = page switch { "vault" => 680, "assets" => 320, _ => 480 };
             content.Content = _viewModel.LoadPage(page).ViewModel;
-            scroll.ScrollToLeftEnd();
+            viewport.ScrollToLeftEnd();
             _page = page;
         }
-        var viewport = (ScrollViewer)_window.Content;
-        var minWidth = ((ContentControl)viewport.Content).MinWidth;
-        viewport.HorizontalScrollBarVisibility = width / VisualTreeHelper.GetDpi(_window).DpiScaleX < minWidth
-            ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        var narrow = width / VisualTreeHelper.GetDpi(_window).DpiScaleX < content.MinWidth;
+        // When horizontal scrolling is enabled WPF otherwise measures the page with infinite width.
+        content.Width = narrow ? content.MinWidth : double.NaN;
+        viewport.HorizontalScrollBarVisibility = narrow ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
         SetWindowPos(new WindowInteropHelper(_window).Handle, IntPtr.Zero, x, y, width, height, 0x0014 | 0x0040);
     }
 

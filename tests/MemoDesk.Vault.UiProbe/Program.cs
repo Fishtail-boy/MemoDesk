@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
@@ -13,6 +14,7 @@ using System.Xml.Linq;
 using System.Runtime.InteropServices;
 using MemoDesk.Platform.Windows.Security;
 using MemoDesk.App.Services;
+using MemoDesk.App.Controls;
 using MemoDesk.App.ViewModels;
 using MemoDesk.App.Views;
 using MemoDesk.Core.Capturing;
@@ -25,7 +27,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace MemoDesk.Vault.UiProbe;
 
-internal static class Program
+internal static partial class Program
 {
     private const string Master = "Sample2026";
     private static readonly List<object> Checks = [];
@@ -188,7 +190,7 @@ internal static class Program
         await Unlock(); main.WindowState = WindowState.Minimized;
         Check("minimize-locks-vault", !vm.Vault.IsUnlocked); main.WindowState = WindowState.Normal; main.Activate();
         await Unlock();
-        var quick = new VaultQuickWindow(vm); quick.Show(); await Render();
+        var quick = new VaultQuickWindow(vm); quick.Show(); quick.Activate(); await Wait(() => quick.IsActive); await Render();
         Capture(quick, "quick-search.png");
         var quickQuery = Field<TextBox>(quick, "_query"); var quickRows = Field<ListBox>(quick, "_rows");
         PressKey(quickQuery, Key.Down); Check("quick-keyboard-down-selects-next", quickRows.SelectedIndex == 1 && quickQuery.IsKeyboardFocused);
@@ -269,6 +271,9 @@ internal static class Program
         Check("restore-reports-success-and-requires-unlock", restored && !vm.IsUnlocked && vm.Status == "恢复完成");
         await SettingsChecks(main, host);
         await IslandWorkbenchChecks(host, vm);
+        await AssetExpirationPickerChecks(main, host);
+        await AssetFilterWorkflowChecks(main, host);
+        await AssetEditConflictChecks(main, host);
         await IpcChecks();
         await LegacyIpcChecks();
         if (_nativeClipboard) await NativeClipboardCheck();
@@ -277,6 +282,57 @@ internal static class Program
             master.Password = Master; Click(unlock); await Wait(() => !vm.IsBusy && vm.IsUnlocked);
         }
     }
+    private static async Task AssetExpirationPickerChecks(Window main, IHost host)
+    {
+        var settings = host.Services.GetRequiredService<AppSettings>();
+        var originalZone = settings.TimeZoneId;
+        try
+        {
+            // These zones are 26 hours apart, so one always has a different date from Windows.
+            var now = DateTimeOffset.UtcNow;
+            var zone = new[] { "Pacific/Kiritimati", "Etc/GMT+12" }.Select(TimeZoneInfo.FindSystemTimeZoneById)
+                .First(z => TimeZoneInfo.ConvertTime(now, z).Date != now.LocalDateTime.Date);
+            settings.TimeZoneId = zone.Id;
+            host.Services.GetRequiredService<MainViewModel>().NavigateTo("assets");
+            await Render();
+            var interact = main.Dispatcher.InvokeAsync(() =>
+            {
+                var editor = Application.Current.Windows.OfType<DigitalAssetEditWindow>().Single();
+                try
+                {
+                    var local = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone);
+                    var date = (DateField)editor.FindName("ExpirationDateField");
+                    var time = (TimeField)editor.FindName("ExpirationTimeField");
+                    var open = (Button)date.FindName("DropButton");
+                    Click(open);
+                    Check("asset-calendar-opens-on-business-date",
+                        ((Calendar)date.FindName("Calendar")).DisplayDate.Date == local.Date);
+                    var popup = (Popup)date.FindName("DatePopup");
+                    Click(Button(popup.Child, "今天"));
+                    Check("asset-expiration-today-uses-business-zone", date.SelectedDate == local.Date);
+                    Click(open);
+                    Click(Button(popup.Child, "明天"));
+                    Check("asset-expiration-tomorrow-uses-business-zone", date.SelectedDate == local.Date.AddDays(1));
+                    Click(Button(time, "◷"));
+                    var hour = ((ComboBox)time.FindName("Hours")).SelectedIndex;
+                    Check("asset-time-picker-uses-business-zone", hour == local.Hour
+                        || hour == TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).Hour);
+                    Click(Button(((Popup)time.FindName("TimePopup")).Child, "确定"));
+                    const string name = "Synthetic membership expiration";
+                    ((TextBox)editor.FindName("NameBox")).Text = name;
+                    Click(Button(editor, "保存资产"));
+                    var saved = host.Services.GetRequiredService<SqliteDigitalAssetStore>().List().Single(a => a.Name == name);
+                    Check("asset-saves-picked-business-date-and-time",
+                        saved.ExpirationDate == DateOnly.FromDateTime(local.Date.AddDays(1)) && saved.ExpirationTime?.Hour == hour);
+                }
+                finally { if (editor.IsVisible) editor.Close(); }
+            }, DispatcherPriority.ApplicationIdle);
+            Click(Button(main, "＋ 添加资产"));
+            await interact;
+        }
+        finally { settings.TimeZoneId = originalZone; }
+    }
+
     private static async Task SettingsChecks(Window main, IHost host)
     {
         var nav = host.Services.GetRequiredService<MainViewModel>();
@@ -365,6 +421,8 @@ internal static class Program
             nav.RefreshCurrent();
             hostType.GetMethod("RefreshCurrent")!.Invoke(island, null);
             Check("item-refresh-reaches-the-island-memos-page", memos.Rows.Any(row => row.Content == newMemo));
+            await CheckIslandAssetLayoutAndNavigation(host, Field<Window>(island, "_window"),
+                width => show.Invoke(island, [Environment.ProcessId, "assets", 24, 24, width, 480, true]));
         }
         finally
         {

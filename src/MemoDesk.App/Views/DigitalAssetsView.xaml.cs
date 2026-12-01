@@ -31,6 +31,15 @@ public partial class DigitalAssetsView : UserControl
 
     private void Add_Click(object sender, RoutedEventArgs e) => ShowEditor(null);
 
+    private void ClearFilters_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is DigitalAssetsViewModel model)
+        {
+            model.ClearFilters();
+            SearchBox.Focus();
+        }
+    }
+
     private void Edit_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: DigitalAsset asset })
@@ -42,12 +51,12 @@ public partial class DigitalAssetsView : UserControl
         if (DataContext is not DigitalAssetsViewModel model)
             return;
 
-        var editor = new DigitalAssetEditWindow(asset, edited => model.Save(edited, asset is null))
+        var editor = new DigitalAssetEditWindow(asset, edited => model.Save(edited, asset), model.TimeZone)
         {
             Owner = Window.GetWindow(this),
         };
-        if (editor.ShowDialog() == true)
-            model.Refresh();
+        editor.ShowDialog();
+        model.Refresh(editor.SavedAssetId);
     }
 
     private void Delete_Click(object sender, RoutedEventArgs e)

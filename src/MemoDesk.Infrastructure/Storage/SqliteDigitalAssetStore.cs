@@ -31,38 +31,53 @@ public sealed class SqliteDigitalAssetStore(SqliteConnectionFactory connections)
         return assets;
     }
 
-    public void Add(DigitalAsset asset) => Write(asset, """
+    public void Add(DigitalAsset asset) => Write(asset.Id, """
         INSERT INTO digital_assets (id, name, category, link, description, expiration_date, expiration_time)
         VALUES ($id, $name, $category, $link, $description, $date, $time);
-        """);
+        """, values: asset);
 
-    public bool Update(DigitalAsset asset) => Write(asset, """
+    public bool Update(DigitalAsset asset) => Update(asset, null);
+
+    public bool Update(DigitalAsset asset, DigitalAsset? original) => Write(asset.Id, """
         UPDATE digital_assets SET name = $name, category = $category, link = $link,
             description = $description, expiration_date = $date, expiration_time = $time
-        WHERE id = $id;
-        """);
+        WHERE id = $id
+        """, asset, original);
 
-    public bool Delete(Guid id)
-    {
-        using var connection = connections.Create();
-        using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM digital_assets WHERE id = $id;";
-        command.Parameters.AddWithValue("$id", id.ToString("N"));
-        return command.ExecuteNonQuery() == 1;
-    }
+    private const string DeleteSql = "DELETE FROM digital_assets WHERE id = $id";
 
-    private bool Write(DigitalAsset asset, string sql)
+    public bool Delete(Guid id) => Write(id, DeleteSql);
+
+    public bool Delete(DigitalAsset original) => Write(original.Id, DeleteSql, original: original);
+
+    private bool Write(Guid id, string sql, DigitalAsset? values = null, DigitalAsset? original = null)
     {
         using var connection = connections.Create();
         using var command = connection.CreateCommand();
         command.CommandText = sql;
-        command.Parameters.AddWithValue("$id", asset.Id.ToString("N"));
-        command.Parameters.AddWithValue("$name", asset.Name);
-        command.Parameters.AddWithValue("$category", asset.Category);
-        command.Parameters.AddWithValue("$link", (object?)asset.Link?.AbsoluteUri ?? DBNull.Value);
-        command.Parameters.AddWithValue("$description", asset.Description);
-        command.Parameters.AddWithValue("$date", SqliteMapping.ToDb(asset.ExpirationDate));
-        command.Parameters.AddWithValue("$time", SqliteMapping.ToDb(asset.ExpirationTime));
+        command.Parameters.AddWithValue("$id", id.ToString("N"));
+        if (values is not null) BindFields(command, values, "$");
+        if (original is not null)
+        {
+            if (original.Id != id) throw new ArgumentException("资产 ID 不一致。", nameof(original));
+            // SQLite IS compares NULLs as equal, including optional links and expiration times.
+            command.CommandText += """
+
+                AND (name, category, link, description, expiration_date, expiration_time)
+                 IS ($old_name, $old_category, $old_link, $old_description, $old_date, $old_time)
+                """;
+            BindFields(command, original, "$old_");
+        }
         return command.ExecuteNonQuery() == 1;
+    }
+
+    private static void BindFields(Microsoft.Data.Sqlite.SqliteCommand command, DigitalAsset asset, string prefix)
+    {
+        command.Parameters.AddWithValue(prefix + "name", asset.Name);
+        command.Parameters.AddWithValue(prefix + "category", asset.Category);
+        command.Parameters.AddWithValue(prefix + "link", (object?)asset.Link?.AbsoluteUri ?? DBNull.Value);
+        command.Parameters.AddWithValue(prefix + "description", asset.Description);
+        command.Parameters.AddWithValue(prefix + "date", SqliteMapping.ToDb(asset.ExpirationDate));
+        command.Parameters.AddWithValue(prefix + "time", SqliteMapping.ToDb(asset.ExpirationTime));
     }
 }

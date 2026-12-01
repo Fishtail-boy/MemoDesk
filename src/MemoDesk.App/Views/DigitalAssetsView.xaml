@@ -7,6 +7,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -25,7 +26,7 @@
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                          AutomationProperties.Name="搜索数字资产" />
                 <TextBlock Text="搜索名称、类型、链接或简介" Style="{StaticResource MetaText}"
-                           IsHitTestVisible="False" Margin="10,0" VerticalAlignment="Center">
+                           IsHitTestVisible="False" Margin="10,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
                     <TextBlock.Visibility>
                         <Binding ElementName="SearchBox" Path="Text.Length" Converter="{StaticResource ZeroToVisible}" />
                     </TextBlock.Visibility>
@@ -40,10 +41,20 @@
                    Margin="0,0,0,10" TextWrapping="Wrap"
                    Visibility="{Binding ErrorText, Converter={StaticResource NonEmptyToVisible}}" />
 
-        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel>
-                <TextBlock Text="{Binding EmptyHint}" Style="{StaticResource MetaText}" Margin="0,8,0,0"
-                           Visibility="{Binding Rows.Count, Converter={StaticResource ZeroToVisible}}" />
+        <Grid Grid.Row="3" HorizontalAlignment="Left">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding ListHint}" Style="{StaticResource MetaText}" Margin="0,0,12,8"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding ListHint}"
+                       AutomationProperties.LiveSetting="Polite"
+                       Visibility="{Binding ListHint, Converter={StaticResource NonEmptyToVisible}}" />
+            <Button Grid.Column="1" Content="显示全部资产" Style="{StaticResource LinkButton}"
+                    ToolTip="清除搜索词和到期状态筛选" Margin="0,0,0,8" Click="ClearFilters_Click"
+                    Visibility="{Binding HasFilters, Converter={StaticResource BoolToVisible}}" />
+        </Grid>
+        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <ItemsControl ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -105,7 +116,6 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </StackPanel>
         </ScrollViewer>
     </Grid>
 </UserControl>

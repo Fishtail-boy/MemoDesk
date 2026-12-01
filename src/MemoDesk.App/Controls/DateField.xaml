@@ -54,12 +54,11 @@
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.14" Color="#447290" />
                 </Border.Effect>
-                <StackPanel>
+                <StackPanel PreviewKeyDown="Popup_PreviewKeyDown">
                     <Calendar x:Name="Calendar"
                               SelectionMode="SingleDate"
-                              SelectedDatesChanged="Calendar_SelectedDatesChanged"
                               PreviewMouseLeftButtonUp="Calendar_PreviewMouseLeftButtonUp"
-                              PreviewKeyDown="Calendar_PreviewKeyDown"
+                              ButtonBase.Click="CalendarButton_Click"
                               Width="296" Height="246" />
                     <Border BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,0" Margin="0,6,0,0" Padding="0,6,0,0">
                         <Grid>

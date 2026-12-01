@@ -20,9 +20,9 @@ public partial class DateField : UserControl
         typeof(DateField),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnSelectedDateChanged));
 
-    private static readonly string[] Formats = { "yyyy-MM-dd", "yyyy/MM/dd" };
+    private static readonly string[] Formats = { "yyyy-M-d", "yyyy/M/d" };
     private bool _updatingText;
-    private bool _openingPopup;
+    private string FormattedDate => SelectedDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
 
     public DateField()
     {
@@ -33,6 +33,10 @@ public partial class DateField : UserControl
     public bool IsValid { get; private set; } = true;
 
     public string? ValidationError { get; private set; }
+
+    public TimeZoneInfo TimeZone { get; set; } = TimeZoneInfo.Local;
+
+    private DateTime Today => TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZone).Date;
 
     public DateTime? SelectedDate
     {
@@ -56,9 +60,7 @@ public partial class DateField : UserControl
         _updatingText = true;
         try
         {
-            TextPart.Text = SelectedDate is { } date
-                ? date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-                : string.Empty;
+            TextPart.Text = FormattedDate;
             ClearError();
         }
         finally
@@ -74,7 +76,7 @@ public partial class DateField : UserControl
             TryCommitText();
             e.Handled = true;
         }
-        else if (e.Key == Key.Escape)
+        else if (e.Key == Key.Escape && (DatePopup.IsOpen || !IsValid || TextPart.Text != FormattedDate))
         {
             UpdateText();
             DatePopup.IsOpen = false;
@@ -104,40 +106,30 @@ public partial class DateField : UserControl
             return;
         }
 
-        _openingPopup = true;
-        try
-        {
-            Calendar.SelectedDate = SelectedDate;
-            Calendar.DisplayDate = SelectedDate ?? DateTime.Today;
-            DatePopup.IsOpen = true;
-        }
-        finally
-        {
-            _openingPopup = false;
-        }
-
+        Calendar.DisplayMode = CalendarMode.Month;
+        Calendar.SelectedDate = SelectedDate;
+        Calendar.DisplayDate = SelectedDate ?? Today;
+        DatePopup.IsOpen = true;
         Calendar.Focus();
     }
 
-    private void Calendar_SelectedDatesChanged(object? sender, SelectionChangedEventArgs e)
+    private void CalendarButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_openingPopup || Calendar.SelectedDate is not { } date)
-        {
-            return;
-        }
-
-        SetCurrentValue(SelectedDateProperty, date);
-        UpdateText();
-        DatePopup.IsOpen = false;
-        TextPart.Focus();
+        if (e.OriginalSource is CalendarDayButton { DataContext: DateTime day })
+            AcceptDate(day);
     }
 
-    private void Calendar_PreviewKeyDown(object sender, KeyEventArgs e)
+    private void Popup_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape)
         {
             DatePopup.IsOpen = false;
             TextPart.Focus();
+            e.Handled = true;
+        }
+        else if (e.Key is Key.Enter or Key.Space && e.OriginalSource is CalendarDayButton { DataContext: DateTime day })
+        {
+            AcceptDate(day);
             e.Handled = true;
         }
     }
@@ -150,40 +142,27 @@ public partial class DateField : UserControl
             source = VisualTreeHelper.GetParent(source);
         }
 
-        if (source is not CalendarDayButton)
+        if (source is not CalendarDayButton { IsEnabled: true, DataContext: DateTime day })
         {
             return;
         }
 
-        // SelectedDatesChanged 不会在重复选择同一日期时触发；在日历处理完
-        // 鼠标事件后，用当前选择值显式同步输入框并关闭弹层。
+        // 等日历处理完鼠标捕获后再收起，包括再次点击已选日期的情况。
         Dispatcher.BeginInvoke(
             () =>
             {
-                if (DatePopup.IsOpen && Calendar.SelectedDate is { } date)
-                {
-                    SetCurrentValue(SelectedDateProperty, date);
-                    UpdateText();
-                    DatePopup.IsOpen = false;
-                    TextPart.Focus();
-                }
+                if (DatePopup.IsOpen) AcceptDate(day);
             },
             DispatcherPriority.Input);
     }
 
-    private void Today_Click(object sender, RoutedEventArgs e) => SetFromButton(DateTime.Today);
+    private void Today_Click(object sender, RoutedEventArgs e) => AcceptDate(Today);
 
-    private void Tomorrow_Click(object sender, RoutedEventArgs e) => SetFromButton(DateTime.Today.AddDays(1));
+    private void Tomorrow_Click(object sender, RoutedEventArgs e) => AcceptDate(Today.AddDays(1));
 
-    private void Clear_Click(object sender, RoutedEventArgs e)
-    {
-        SetCurrentValue(SelectedDateProperty, null);
-        UpdateText();
-        DatePopup.IsOpen = false;
-        TextPart.Focus();
-    }
+    private void Clear_Click(object sender, RoutedEventArgs e) => AcceptDate(null);
 
-    private void SetFromButton(DateTime date)
+    private void AcceptDate(DateTime? date)
     {
         SetCurrentValue(SelectedDateProperty, date);
         UpdateText();
@@ -209,14 +188,7 @@ public partial class DateField : UserControl
         if (DateTime.TryParseExact(text, Formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
         {
             SetCurrentValue(SelectedDateProperty, date);
-            ClearError();
-            return;
-        }
-
-        if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
-        {
-            SetCurrentValue(SelectedDateProperty, date);
-            ClearError();
+            UpdateText();
             return;
         }
 
