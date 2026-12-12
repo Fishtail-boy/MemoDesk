@@ -105,7 +105,7 @@ public partial class MemosViewModel : ObservableObject
 
         EmptyHint = Filter switch
         {
-            MemoFilter.Unprocessed => query.Length > 0 ? "没有匹配的备忘。" : "还没有备忘。按快捷键记一条。",
+            MemoFilter.Unprocessed => query.Length > 0 ? "没有匹配的备忘。" : "还没有备忘。点击右上角「记一条」开始记录。",
             MemoFilter.Completed => "还没有已完成的备忘。",
             MemoFilter.Archived => "没有已归档的备忘。",
             _ => "暂无备忘。",

@@ -242,7 +242,7 @@ impl App {
         ctx.request_repaint_after(Duration::from_secs(1));
         self.memo_bridge = Some(bridge);
         match navigate.as_deref() {
-            Some("settings") => { self.settings_tab = 0; self.open_settings(); }
+            Some("settings") => self.memo_open("settings"),
             Some("vault") => self.show_page(VAULT_PAGE),
             _ => {}
         }

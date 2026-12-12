@@ -14,11 +14,7 @@ public partial class MainWindow : Window
         DataContext = viewModel;
     }
 
-    private void Navigation_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: string key } && DataContext is MainViewModel viewModel)
-        {
-            viewModel.NavigateTo(key);
-        }
-    }
+    internal event Action? SettingsRequested;
+
+    private void OpenSettings_Click(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
 }

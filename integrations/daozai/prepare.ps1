@@ -140,22 +140,6 @@ Change-Source 'app.rs' '            let mut added=false;' @'
             let mut added=false;
 '@
 
-Change-Source 'pages.rs' '        let can_edit = !self.todos.items.is_empty()' @'
-        if self.memo_bridge.is_some() {
-            let (main, label) = capsule(c, 41.0, 31.0, 66.0, 17.0, "memo-workbench", theme::BTN, theme::BTN_HOVER);
-            label.text(74.0, 43.0, "工作台", size::SMALL, W::Regular, theme::WHITE, H::Center);
-            if main.clicked() { self.memo_open("workbench"); }
-        }
-        let can_edit = !self.todos.items.is_empty()
-'@
-# Keep the original metric below the added quick entries.
-Change-Source 'pages.rs' '        let pop = self.todo_pop.pos.abs().min(0.4);' @'
-        let metric = if self.memo_bridge.is_some() { 9.0 } else { 0.0 };
-        let pop = self.todo_pop.pos.abs().min(0.4);
-'@
-Change-Source 'pages.rs' 'hc.text(42.0, 61.0, &format!("{done}")' 'hc.text(42.0, 61.0 + metric, &format!("{done}")'
-Change-Source 'pages.rs' 'hc.text(42.0 + w, 61.0, &format!("/{total}")' 'hc.text(42.0 + w, 61.0 + metric, &format!("/{total}")'
-Change-Source 'pages.rs' 'c.text(42.0, 78.0, "已完成"' 'c.text(42.0, 78.0 + metric, "已完成"'
 Change-Source 'pages.rs' 'if ui.button("取消提醒").clicked(){self.todos.items[i].due=None;self.todos.save();ui.close_menu();}' @'
 if ui.button("取消提醒").clicked(){
                         if !self.memo_action("edit", i, None, Some(None)) {

@@ -350,6 +350,7 @@ public partial class App : Application
     {
         _mainViewModel = _host!.Services.GetRequiredService<MainViewModel>();
         var window = _host.Services.GetRequiredService<MainWindow>();
+        window.SettingsRequested += () => ShowMainWindow("settings");
         window.Closing += OnMainWindowClosing;
     }
 

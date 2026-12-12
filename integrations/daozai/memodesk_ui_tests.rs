@@ -19,6 +19,20 @@ fn tray_request_opens_the_vault_module() {
 }
 
 #[test]
+fn settings_request_opens_memo_and_reminder_preferences() {
+    let _lock = ENV_LOCK.lock().unwrap_or_else(|err| err.into_inner());
+    let mut h = H::new();
+    let mut bridge = Bridge::new(&h.ctx);
+    bridge.set_test_snapshot(json!({"navigate": "settings"}));
+    h.app.memo_bridge = Some(bridge);
+
+    h.app.poll_memodesk(&h.ctx);
+
+    assert!(h.app.settings_open);
+    assert_eq!(h.app.settings_tab, 17);
+}
+
+#[test]
 fn digital_assets_is_a_swipeable_island_module() {
     let _lock = ENV_LOCK.lock().unwrap_or_else(|err| err.into_inner());
     let mut h = H::new();

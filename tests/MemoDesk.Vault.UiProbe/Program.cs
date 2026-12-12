@@ -44,7 +44,9 @@ internal static partial class Program
         if (!File.Exists(Path.Combine(root, "MemoDesk.sln"))) throw new InvalidOperationException("Run from the repository root.");
         Output = Path.Combine(root, "artifacts", "vault-validation", DateTime.Now.ToString("yyyyMMdd-HHmmss"));
         Directory.CreateDirectory(Output);
-        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        var workbench = args.Contains("--workbench", StringComparer.Ordinal);
+        var app = workbench ? new WorkbenchProbeApplication() : new Application();
+        app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var xml = XDocument.Load(Path.Combine(root, "src/MemoDesk.App/App.xaml"));
         XNamespace ns = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
         var dictionary = new XElement(ns + "ResourceDictionary", xml.Root!.Attributes().Where(a => a.IsNamespaceDeclaration),
@@ -60,14 +62,20 @@ internal static partial class Program
         host.Services.GetRequiredService<DatabaseBootstrapper>().Initialize();
         var vm = host.Services.GetRequiredService<VaultViewModel>();
         var main = host.Services.GetRequiredService<App.MainWindow>();
-        main.Title = "[隔离验收] MemoDesk 密码库"; main.Width = 1120; main.Height = 780;
-        var nav = host.Services.GetRequiredService<MainViewModel>(); nav.NavigateTo("vault");
+        if (!workbench)
+        {
+            main.Title = "[隔离验收] MemoDesk 密码库"; main.Width = 1120; main.Height = 780;
+            host.Services.GetRequiredService<MainViewModel>().NavigateTo("vault");
+        }
         vm.Locks.Attach(main); vm.Locks.Start();
         main.Loaded += async (_, _) =>
         {
             try
             {
-                await Scenarios(app, main, vm, clipboard, host);
+                if (app is WorkbenchProbeApplication shell)
+                    await WorkbenchChecks(shell, main, host);
+                else
+                    await Scenarios(app, main, vm, clipboard, host);
                 Console.WriteLine($"Passed {Checks.Count} Windows UI checks. Artifacts: {Output}");
             }
             catch (Exception ex)

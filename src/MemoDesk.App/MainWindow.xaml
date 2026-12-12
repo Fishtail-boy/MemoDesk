@@ -20,6 +20,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -47,6 +48,8 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <Button Grid.Column="2" Content="设置" Style="{StaticResource GhostButton}" Margin="12,0,0,0"
+                        VerticalAlignment="Center" ToolTip="打开灵动岛设置" Click="OpenSettings_Click" />
             </Grid>
         </Border>
 
